@@ -1,8 +1,10 @@
 name: Run Shopify Scraper and Upload to Google Drive
 
+# Manual only: Actions tab -> this workflow -> "Run workflow".
+# To run it daily again, add back:
+#   schedule:
+#     - cron: '30 3 * * *'  # every day at 03:30 UTC / 9:00 AM IST
 on:
-  schedule:
-    - cron: '30 3 * * *'  # Every day at 03:30 UTC / 9:00 AM IST
   workflow_dispatch:
 
 jobs:
@@ -19,9 +21,7 @@ jobs:
           python-version: '3.9'
 
       - name: Install dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install PyDrive2
+        run: pip install -r requirements.txt
 
       - name: Run scraper script and capture filename
         id: run_script
@@ -41,47 +41,6 @@ jobs:
           echo "${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}" > ~/.config/pydrive/credentials.json
 
       - name: Upload CSV to Google Drive
-        run: |
-          cat <<EOF > upload_to_drive.py
-import os
-from pydrive2.auth import GoogleAuth
-from pydrive2.drive import GoogleDrive
-
-gauth = GoogleAuth()
-gauth.LoadServiceConfigSettings()
-gauth.AuthFromServiceAccount()
-drive = GoogleDrive(gauth)
-
-folder_id = "15gVrByonzFvBMGxJ4NUvVXzCgEUVB1Se"
-csv_filename = os.getenv("CSV_FILENAME")
-
-if not csv_filename or not os.path.exists(csv_filename):
-    print(f"Error: CSV file not found or filename not provided: {csv_filename}")
-    exit(1)
-
-print(f"Uploading: {csv_filename} to Google Drive folder {folder_id}")
-file_list = drive.ListFile({"q": f"'{folder_id}' in parents and trashed=false"}).GetList()
-existing_file_id = None
-for file_in_drive in file_list:
-    if file_in_drive["title"] == csv_filename:
-        existing_file_id = file_in_drive["id"]
-        break
-
-if existing_file_id:
-    file_to_upload = drive.CreateFile({"id": existing_file_id})
-    file_to_upload.SetContentFile(csv_filename)
-    file_to_upload.Upload()
-    print(f"Updated: {csv_filename}")
-else:
-    file_to_upload = drive.CreateFile({
-        "title": csv_filename,
-        "parents": [{"id": folder_id}]
-    })
-    file_to_upload.SetContentFile(csv_filename)
-    file_to_upload.Upload()
-    print(f"Created: {csv_filename}")
-EOF
-
-          python upload_to_drive.py
+        run: python upload_to_drive.py
         env:
           CSV_FILENAME: ${{ steps.run_script.outputs.csv_file }}
